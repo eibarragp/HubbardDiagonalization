@@ -4,6 +4,7 @@ module HubbardDiagonalization
 # Base modules (no dependencies)
 include("CSVUtil.jl")
 include("Graphs.jl")
+include("Resummations.jl")
 include("StateEnumeration.jl")
 include("SymmetricMatrices.jl")
 include("Utils.jl")
