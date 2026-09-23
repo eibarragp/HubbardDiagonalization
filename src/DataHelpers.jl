@@ -83,9 +83,8 @@ function merge_results_with_nlce(
     validate_mode::String,
 )
     if validate_mode != "no"
-        @info "Validating input data..."
         validate_datasets(data_dirs, validate_mode == "scan_only", true)  # TODO: Perform additional checks!
-        @info "Validation complete."
+        @info "Input data validated!"
     else
         @warn "Skipping validation of input data, per user request."
     end
@@ -111,6 +110,8 @@ function merge_results_with_nlce(
     @info "Coefficients loaded for $(length(data_dirs)) clusters"
     @debug "Coefficients: $coefficients"
 
+    @info "Loading ED data for each cluster..."
+
     # Load the data for each cluster and store it in a dictionary of the form Dict{ObservableName => [ClusterIndex => DataMatrix]}
     cluster_observable_data = Dict{String,Vector{Matrix{Float64}}}()
     for observable in observables
@@ -123,6 +124,8 @@ function merge_results_with_nlce(
 
         cluster_observable_data[observable] = cluster_data
     end
+
+    @info "Data loaded for $(length(data_dirs)) clusters and $(length(observables)) observables."
 
     # Compute the NLCE results!
     observable_data = Dict{String,Matrix{Float64}}()
