@@ -2,6 +2,7 @@ module DataHelpers
 
 import ..CSVUtil
 import ..ExactDiagonalization as ED
+import ..Resummations
 import ..Utils
 
 import CSV
@@ -92,20 +93,26 @@ function merge_results_with_nlce(
     # Extract the coefficients
     cluster_data = JSON.read(read(cluster_file, String))
 
+    max_order = maximum(nlce_orders)
+
     coefficients = []
     for cluster in sorted_clusters(cluster_data)
-        push!(coefficients, cluster[3])
+        if length(cluster[1]) <= max_order
+            push!(coefficients, cluster[3])
+        end
     end
 
     # The actual coefficient for each order is the sum of all coefficients up-to that order
     # This will create a matrix of the form [NLCE Order, Cluster Index]
-    coefficients = hcat(cumsum.(coefficients)...)
+    # coefficients = hcat(cumsum.(coefficients)...)
 
-    if length(data_dirs) > size(coefficients, 2)
+    if length(data_dirs) != length(coefficients)
         error(
-            "More clusters provided ($(length(data_dirs))) than clusters in the cluster file ($(size(coefficients, 2)))!",
+            "Number of provided clusters ($(length(data_dirs))) does not match the required number ($(length(coefficients)) to perform NLCE to order $max_order!",
         )
     end
+
+    coefficients = hcat(coefficients...)'
 
     @info "Coefficients loaded for $(length(data_dirs)) clusters"
     @debug "Coefficients: $coefficients"
@@ -129,20 +136,21 @@ function merge_results_with_nlce(
 
     # Compute the NLCE results!
     observable_data = Dict{String,Matrix{Float64}}()
-    for order in nlce_orders
-        order_coefficients = coefficients[order, :]
-        @info "Computing NLCE results for order $order..."
-        for observable in observables
-            data_matrices = cluster_observable_data[observable]
 
-            # Compute the NLCE result for this observable and order by summing over the contributions from each cluster weighted by their coefficients
-            nlce_result = zeros(size(data_matrices[1]))
-            for (cluster_idx, cluster_data) in enumerate(data_matrices)
-                nlce_result .+= order_coefficients[cluster_idx] .* cluster_data
-            end
-
-            observable_data["$(observable)_NLCE_Order_$order"] = nlce_result
+    function add_results_for_resummation(observable::String, resummation_method::String, results::Vector{Matrix{Float64}})
+        for (order, result) in enumerate(results)
+            observable_data["$(observable)_$(resummation_method)_Order_$order"] = result
         end
+    end
+
+    for observable in observables
+        println(observable)
+        terms = Resummations.build_weighted_terms(max_order, coefficients, cluster_observable_data[observable])
+        nlce_series = Resummations.bare_nlce(terms)
+        add_results_for_resummation(observable, "NLCE", nlce_series)
+        add_results_for_resummation(observable, "Euler", Resummations.resummation_euler(terms))
+        add_results_for_resummation(observable, "Wynn", Resummations.resummation_wynn(nlce_series))
+        add_results_for_resummation(observable, "Shanks", Resummations.resummation_shanks(nlce_series))
     end
 
     return observable_data

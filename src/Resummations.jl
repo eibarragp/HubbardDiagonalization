@@ -1,11 +1,21 @@
 module Resummations
 
-build_weighted_terms(coefficients::Vector{Float64}, data::Matrix{Float64}) =
-	coefficients .* (data,)
+function build_weighted_terms(max_order::Int, coefficients::AbstractMatrix, data::Vector{Matrix{Float64}})
+	terms = Vector{Matrix{Float64}}(undef, max_order)
+	for order in 1:max_order
+		terms[order] = sum(coefficients[:, order] .* data)
+	end
+	return terms
+end
 
 bare_nlce(data::Vector{Matrix{Float64}}) = cumsum(data)
 
 function resummation_euler(data::Vector{Matrix{Float64}})  # Takes original terms
+	for i in 1:length(data)-1
+		sd = @. sign(data[i]) * sign(data[i+1])
+		# ones = findall(sd .== 1)
+		if 1 in sd println("$i") end
+	end
 	resummed_data = Vector{Matrix{Float64}}(undef, length(data))
 
 	n_term = ones(Int, size(data[1]))
