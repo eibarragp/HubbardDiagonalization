@@ -11,11 +11,6 @@ end
 bare_nlce(data::Vector{Matrix{Float64}}) = cumsum(data)
 
 function resummation_euler(data::Vector{Matrix{Float64}})  # Takes original terms
-	for i in 1:length(data)-1
-		sd = @. sign(data[i]) * sign(data[i+1])
-		# ones = findall(sd .== 1)
-		if 1 in sd println("$i") end
-	end
 	resummed_data = Vector{Matrix{Float64}}(undef, length(data))
 
 	n_term = ones(Int, size(data[1]))

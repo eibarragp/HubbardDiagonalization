@@ -144,7 +144,6 @@ function merge_results_with_nlce(
     end
 
     for observable in observables
-        println(observable)
         terms = Resummations.build_weighted_terms(max_order, coefficients, cluster_observable_data[observable])
         nlce_series = Resummations.bare_nlce(terms)
         add_results_for_resummation(observable, "NLCE", nlce_series)
