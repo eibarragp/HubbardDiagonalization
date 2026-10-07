@@ -242,14 +242,18 @@ function (@main)(args)
 
                         # If we're done with the figure, save it!
                         if !is_overlay
-                            savefig(figure, joinpath(output_dir, filename))
+                            fig_path = joinpath(output_dir, filename)
+                            mkpath(dirname(fig_path))
+                            savefig(figure, fig_path)
                         end
                     end
 
                     # If we're overlaying, the figure is not finished until here,
                     # when all the different values of the secondary variable have been plotted.
                     if is_overlay
-                        savefig(figure, joinpath(output_dir, filename))
+                        fig_path = joinpath(output_dir, filename)
+                        mkpath(dirname(fig_path))
+                        savefig(figure, fig_path)
                     end
                 end
             end
