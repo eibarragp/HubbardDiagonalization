@@ -301,9 +301,15 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
             get!(fig_config["observables"]["names"], observable_id, observable_id)
         end
 
-        # Each prefix must have the `orders`` field defined
+        # Each prefix must have the `orders` field defined
         for (prefix_name, prefix_data) in fig_config["prefixes"]
-            if !haskey(prefix_data, "orders")
+            if haskey(prefix_data, "orders")
+                # Empty vectors will be interpreted as Vector{Any}
+                # Coerce them to Int
+                if isempty(prefix_data["orders"])
+                    prefix_data["orders"] = Vector{Int}()
+                end
+            else
                 error(
                     "Figure $fig_name is missing required 'orders' field in prefix $prefix_name.",
                 )
