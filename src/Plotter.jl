@@ -693,7 +693,7 @@ function create_plots_for_resummation_method!(
     # Perform convergence tests if plotting against T.
     # This helps prevent the ranges from being dominated by non-converged data at low temperatures.
     cutoff_idxs = axis == "T" ?
-        Dict(order => find_convergence_cutoff(datasets, order, fig_config["atol"], fig_config["rtol"]) for order in orders) :
+        Dict(order => find_convergence_cutoff(datasets, order, Float64(fig_config["atol"]), Float64(fig_config["rtol"])) for order in orders) :
         # Otherwise, just include the entire domain (no cutoff)
         Dict(order => 1 for order in orders)
 
