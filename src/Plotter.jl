@@ -114,6 +114,8 @@ function (@main)(args)
             continue
         end
 
+        fig_config = Dict{String, Any}(fig_config)
+
         # If we were told to only generate specific figures, check if this is one of them
         figure_requested = isempty(cli_args["figure"]) || fig_name in cli_args["figure"]
         if !figure_requested
