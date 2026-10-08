@@ -271,7 +271,11 @@ Us: The list of U values that we have data for. This is used as the default valu
 function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
     # Defaults to be merged with the user-specified configs
     default_params = Dict(
-        "observables" => Dict("ids" => [], "names" => Dict()),
+        "observables" => Dict(
+            "ids" => [],
+            "names" => Dict(),
+            "limits" => Dict()
+        ),
         "fixed_U" => Us,
         "atol" => 1e-3,
         "rtol" => 0.05,
@@ -711,6 +715,13 @@ function create_plots_for_resummation_method!(
         Dict(order => find_convergence_cutoff(datasets, order, Float64(fig_config["atol"]), Float64(fig_config["rtol"])) for order in orders) :
         # Otherwise, just include the entire domain (no cutoff)
         Dict(order => 1 for order in orders)
+
+    if observable_id in keys(fig_config["observables"]["limits"])
+        ylims = fig_config["observables"]["limits"][observable_id]
+        if !isempty(ylims)
+            ylims!(figure, ylims)
+        end
+    end
 
     # Start creating labels for the plots
     # (For now, just the stuff that's common to all orders)
