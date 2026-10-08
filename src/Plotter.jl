@@ -298,7 +298,7 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
     # define a standard way of making the relevant conversions
     type_parsers = Dict(Measures.Length => Fix1(Measures.Length, :mm), Symbol => Symbol)
     typed_plot_fields = Dict("margin" => Measures.Length)
-    typed_series_fields = Dict("markershape" => Symbol)
+    typed_series_fields = Dict("linestyle" => Symbol, "markershape" => Symbol)
 
     # Perform validation on each config
     for (fig_name, fig_config) in config
@@ -307,8 +307,9 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
             get!(fig_config["observables"]["names"], observable_id, observable_id)
         end
 
-        # Each prefix must have the `orders` field defined
+        # Each prefix
         for (prefix_name, prefix_data) in fig_config["prefixes"]
+            # Must have the `orders` field defined
             if haskey(prefix_data, "orders")
                 # Empty vectors will be interpreted as Vector{Any}
                 # Coerce them to Int
@@ -320,20 +321,22 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
                     "Figure $fig_name is missing required 'orders' field in prefix $prefix_name.",
                 )
             end
+
+            # And can optionally specify custom series parameters
+            prefix_series_params = get!(prefix_data, "series_params", Dict())
+            convert_types!(prefix_series_params, typed_series_fields, type_parsers)
         end
 
         # Perform type conversions in plot_params and series_params
-        plot_params = fig_config["plot_params"]
-        for (field, field_type) in typed_plot_fields
-            if haskey(plot_params, field) && !(plot_params[field] isa field_type)
-                plot_params[field] = type_parsers[field_type](plot_params[field])
+        convert_types!(fig_config["plot_params"], typed_plot_fields, type_parsers)
+        convert_types!(fig_config["series_params"], typed_series_fields, type_parsers)
             end
         end
-        series_params = fig_config["series_params"]
-        for (field, field_type) in typed_series_fields
-            if haskey(series_params, field) && !(series_params[field] isa field_type)
-                series_params[field] = type_parsers[field_type](series_params[field])
-            end
+
+function convert_types!(params::Dict, typed_fields::Dict, type_parsers::Dict)
+    for (field, field_type) in typed_fields
+        if haskey(params, field) && !(params[field] isa field_type)
+            params[field] = type_parsers[field_type](params[field])
         end
     end
 end
