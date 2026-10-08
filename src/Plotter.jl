@@ -8,6 +8,8 @@ using Base: Fix1, Fix2
 using ColorSchemes
 using Plots
 
+#region Init and Main Logic
+
 const variables = Set{String}(["u", "U", "T"])
 const variable_names = Dict(
     "u" => "Chemical Potential (μ)",
@@ -261,6 +263,10 @@ function (@main)(args)
     end
 end
 
+#endregion
+
+#region Config Parsing
+
 """
     validate_config(config::Dict{String,Any}, Us::Vector{Float64})
 
@@ -334,8 +340,8 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
         # Perform type conversions in plot_params and series_params
         convert_types!(fig_config["plot_params"], typed_plot_fields, type_parsers)
         convert_types!(fig_config["series_params"], typed_series_fields, type_parsers)
-            end
-        end
+    end
+end
 
 function convert_types!(params::Dict, typed_fields::Dict, type_parsers::Dict)
     for (field, field_type) in typed_fields
@@ -344,6 +350,10 @@ function convert_types!(params::Dict, typed_fields::Dict, type_parsers::Dict)
         end
     end
 end
+
+#endregion
+
+#region Figure Setup
 
 """
     format_name(name, ...)
@@ -455,6 +465,10 @@ function init_figure(
     # Return the figure and the formatted filename
     return fig, format(fig_config["filename"])
 end
+
+#endregion
+
+#region Data Loading
 
 """
     load_data_matrix(file) -> DataMatrix
@@ -656,6 +670,10 @@ function get_data_for_params(
     return axis_range[min_idx:max_idx], data_series[min_idx:max_idx]
 end
 
+#endregion
+
+#region Plotting
+
 """
     create_plots_for_resummation_method!(figure, fig_config, ...)
 
@@ -828,3 +846,5 @@ function find_convergence_cutoff(datasets::Dict{Int, Tuple{Vector{Float64}, Vect
 
     return cutoff
 end
+
+#endregion
