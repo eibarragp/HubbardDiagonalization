@@ -741,6 +741,7 @@ function create_plots_for_resummation_method!(
             label = label,
             # Apply user-specified parameters
             Utils.convert_strings_to_symbols(fig_config["series_params"])...,
+            Utils.convert_strings_to_symbols(fig_config["prefixes"][prefix]["series_params"])...
         )
     end
 end
