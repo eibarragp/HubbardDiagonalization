@@ -49,8 +49,9 @@ function wijngaarden_step(
 	workspace[1] = term
 	for j in 1:maximum(n_term)-1
 		dum = workspace[j+1]
-		workspace[j+1] = ifelse.(j .< n_term, 0.5 * (workspace[j] + tmp), dum)
-		tmp = dum
+		should_update = j .< n_term
+		workspace[j+1] = ifelse.(should_update, 0.5 * (workspace[j] + tmp), dum)
+		tmp = ifelse.(should_update, dum, tmp)
 	end
 
 	new_ns = similar(n_term)
