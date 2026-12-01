@@ -332,9 +332,13 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
                 )
             end
 
-            # And can optionally specify custom series parameters
+            # Can optionally specify custom series parameters
             prefix_series_params = get!(prefix_data, "series_params", Dict())
             convert_types!(prefix_series_params, typed_series_fields, type_parsers)
+
+            # Can have custom convergence options
+            get!(prefix_data, "atol", fig_config["atol"])
+            get!(prefix_data, "rtol", fig_config["rtol"])
         end
 
         # Perform type conversions in plot_params and series_params
@@ -773,7 +777,7 @@ function create_plots_for_resummation_method!(
             label = label,
             # Apply user-specified parameters
             Utils.convert_strings_to_symbols(fig_config["series_params"])...,
-            Utils.convert_strings_to_symbols(fig_config["prefixes"][prefix]["series_params"])...
+            Utils.convert_strings_to_symbols(prefix_config["series_params"])...
         )
     end
 end
