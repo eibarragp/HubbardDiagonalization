@@ -150,7 +150,11 @@ function (@main)(args)
 
                 # Select one of the other variables to use a a fixed axis
                 is_overlay, secondary_var, secondary_range =
-                    if haskey(fig_config, "overlay")
+                    if get(fig_config, "overlay", []) |> isempty
+                        # No explicit overlay specified. Just choose one that's not the x-axis
+                        var = axis == "U" ? "u" : "U"
+                        (false, var, load_fixed_range(fig_config["fixed_$(var)"]))
+                    else
                         # The user wants us to overlay multiple values!
                         # Find out which ones!
                         var = fig_config["overlay"][1]
@@ -162,10 +166,6 @@ function (@main)(args)
 
                         range = load_fixed_range(fig_config["overlay"][2:end])
                         (true, var, range)
-                    else
-                        # No explicit overlay specified. Just choose one that's not the x-axis
-                        var = axis == "U" ? "u" : "U"
-                        (false, var, load_fixed_range(fig_config["fixed_$(var)"]))
                     end
 
                 # Now, select the remaining variable to be the last fixed value
