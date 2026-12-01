@@ -1,5 +1,7 @@
 module Utils
 
+approx_idx_of(x, atol::Float64 = 1e-3) = a -> approx_idx_of(a, x, atol)
+
 function approx_idx_of(a::AbstractVector{T}, x::T, atol::Float64 = 1e-3) where {T}
     value = argmin(abs.(a .- x))
     if abs(a[value] - x) > atol
