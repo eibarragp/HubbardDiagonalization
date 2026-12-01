@@ -289,7 +289,7 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
         "color_palette" => "coolwarm",
         "name_num_round_digits" => 3,
         "plot_params" => Dict("minorgrid" => true),
-        "series_params" => Dict(),
+        "series_params" => Dict("formatter" => :plain),
     )
 
     # Merge our_defaults -> user_defaults -> figure_configs
@@ -307,7 +307,7 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
     # Plots.jl sometimes requires non-encodable types for certain parameters
     # define a standard way of making the relevant conversions
     type_parsers = Dict(Measures.Length => Fix1(Measures.Length, :mm), Symbol => Symbol)
-    typed_plot_fields = Dict("margin" => Measures.Length)
+    typed_plot_fields = Dict("formatter" => Symbol, "margin" => Measures.Length)
     typed_series_fields = Dict("linestyle" => Symbol, "markershape" => Symbol)
 
     # Perform validation on each config
