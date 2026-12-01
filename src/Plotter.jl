@@ -63,6 +63,7 @@ end
 struct DataMatrix
     u_vals::Vector{Float64}
     T_vals::Vector{Float64}
+    # [T, u]
     values::Matrix{Float64}
 end
 
@@ -288,6 +289,7 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
         "prefixes" => Dict(),
         "color_palette" => "coolwarm",
         "name_num_round_digits" => 3,
+        "mapping" => [],
         "plot_params" => Dict("minorgrid" => true),
         "series_params" => Dict("formatter" => :plain),
     )
@@ -315,6 +317,12 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
         # Set the display name for each observable to its id if none was specified
         for observable_id in fig_config["observables"]["ids"]
             get!(fig_config["observables"]["names"], observable_id, observable_id)
+        end
+
+        if !isempty(fig_config["mapping"]) && length(fig_config["mapping"]) != 2
+            error(
+                "Figure $fig_name has an invalid mapping specification. Must be of the form [<parameter>, <observable_id>]",
+            )
         end
 
         # Each prefix
@@ -433,6 +441,13 @@ function init_figure(
     secondary_var::String,
     secondary_value::Union{Float64,Nothing},
 )
+    mapping = fig_config["mapping"]
+    has_mapping = !isempty(mapping)
+
+    # Any of the parameters may have been remapped to a different observable
+    # If so, correctly update their name
+    possibly_remapped(x) = has_mapping && mapping[1] == x ? mapping[2] : x
+
     # Alias format_name with the relevant parameters pre-filled for convenience
     format(name) = format_name(
         name,
@@ -440,18 +455,26 @@ function init_figure(
         observable_id,
         observable_name,
         is_logarithmic,
-        axis,
+        axis |> possibly_remapped,
         axis_range,
-        fixed_var,
+        fixed_var |> possibly_remapped,
         fixed_value,
-        secondary_var,
+        secondary_var |> possibly_remapped,
         secondary_value,
         fig_config["name_num_round_digits"],
     )
 
+    if has_mapping && mapping[1] == axis
+        # The observable may not be used elsewhere in the figure,
+        # so we can't rely on it having an entry in names
+        x_label = get(fig_config["observables"]["names"], mapping[2], mapping[2])
+    else
+        x_label = variable_names[axis] * "/t"   # Plots are all scaled by the hopping parameter
+    end
+
     # Initialize the figure with the appropriate defaults
     fig = plot(;
-        xlabel = variable_names[axis] * "/t",  # Plots are all scaled by the hopping parameter
+        xlabel = x_label,
         ylabel = observable_name,
         title = format(fig_config["title"]),
         legend_position = num_series > 1 ? :best : :none,  # Only show legend if we have multiple series to distinguish between
@@ -674,6 +697,87 @@ function get_data_for_params(
     return axis_range[min_idx:max_idx], data_series[min_idx:max_idx]
 end
 
+function get_mapped_data_for_params(
+    datadirs::Vector{String},
+    Us::Vector{Float64},
+    observable_id::String,
+    mapping_observable_id::String,
+    prefix::String,
+    order::Int,
+    axis::Symbol,
+    mapped_param::Symbol;
+    T, u, U
+)
+    requested_params = Dict(:T => T, :u => u, :U => U)
+
+    axis_range = requested_params[axis]
+
+    if axis == mapped_param
+        # Easy case, we just need to replace the x values
+
+        # Load the data that we want to map over the x-axis
+        requested_params[mapped_param] = [-Inf, Inf]  # No clipping
+        original_vals, mapped_vals = get_data_for_params(
+            datadirs, Us, mapping_observable_id, prefix, order, Val(mapped_param); requested_params...
+        )
+
+        # Load the data we want to plot
+        # Keep the no-clipping condition. We'll do it ourself.
+        data_x, data_y = get_data_for_params(
+            datadirs, Us, observable_id, prefix, order, Val(axis); requested_params...
+        )
+
+        # Map the x values to the new values
+        data_x = map(data_x) do x mapped_vals[findfirst(==(x), original_vals)] end
+
+        # Filter out any values that are outside the requested range
+        data_x, data_y = (Utils.filter_sequences(data_x, data_y)
+                do v axis_range[1] <= v <= axis_range[2] end) |>
+            splat(Utils.sort_sequences)
+
+        return data_x, data_y
+    else
+        # Harder case, we have to find the correct mapping_param value to use for each value along the axis.
+
+        if mapped_param == :U
+            # This would require reading over multiple datasets which is hard and messy.
+            # Most of the time, we should only be mapping over u anyways.
+            error("Mapping over U is not supported when the x-axis is not U.")
+        end
+
+        assert(axis == :T || axis == :u)
+
+        # Load the entirety of relevant matrices so that we can index arbitrarily
+        parameter_map = load_data_matrix(datadirs, Us, U, mapping_observable_id, prefix, order)
+        observable_data = load_data_matrix(datadirs, Us, U, observable_id, prefix, order)
+
+        fixed_value = requested_params[mapped_param]
+        observable_values = observable_data.values
+
+        if axis == :T
+            # Transpose the matrix so that the axis index is always second.
+            # This will make the column-major operations more efficient and lets us
+            # use the same code path for both axes.
+            observable_values = observable_values'
+        end
+
+        # Find the relevant indices along the axis
+        axis_idxs = axis == :T ? parameter_map.T_vals : parameter_map.u_vals
+        axis_idxs = findall(axis_idxs) do v axis_range[1] <= v <= axis_range[2] end
+
+        # Now, find the corresponding indices for the fixed variable that we're mapping such that
+        # we find the correct fixed value at every point
+        mapped_idxs = map(axis_idxs) do idx
+            parameter_map.values[:, idx] |> Utils.approx_idx_of(fixed_value)
+        end
+
+        # Lastly, pull out and return the indexed values of the observable
+        data = getindex.((observable_values,), mapped_idxs, axis_idxs)
+
+        return axis_idxs, data
+    end
+end
+
 #endregion
 
 #region Plotting
@@ -712,17 +816,36 @@ function create_plots_for_resummation_method!(
 
     for order in orders_to_load
         try
-            datasets[order] = get_data_for_params(
-                datadirs,
-                Us,
-                observable_id,
-                prefix,
-                order,
-                Val(Symbol(axis));
-                Symbol(axis) => axis_range,
-                Symbol(fixed_var) => fixed_value,
-                Symbol(secondary_var) => secondary_value,
-            )
+            mapping = fig_config["mapping"]
+            if isempty(mapping)
+                datasets[order] = get_data_for_params(
+                    datadirs,
+                    Us,
+                    observable_id,
+                    prefix,
+                    order,
+                    Val(Symbol(axis));
+                    Symbol(axis) => axis_range,
+                    Symbol(fixed_var) => fixed_value,
+                    Symbol(secondary_var) => secondary_value,
+                )
+            else
+                from = mapping[1]
+                to = mapping[2]
+                datasets[order] = get_mapped_data_for_params(
+                    datadirs,
+                    Us,
+                    observable_id,
+                    to,
+                    prefix,
+                    order,
+                    Symbol(axis),
+                    Symbol(from);
+                    Symbol(axis) => axis_range,
+                    Symbol(fixed_var) => fixed_value,
+                    Symbol(secondary_var) => secondary_value,
+                )
+            end
         catch
             # Don't raise an error if we fail to load an order that wasn't explicitly requested
             if order in orders
@@ -731,17 +854,19 @@ function create_plots_for_resummation_method!(
         end
     end
 
+    prefix_config = fig_config["prefixes"][prefix]
+
     # Perform convergence tests if plotting against T.
     # This helps prevent the ranges from being dominated by non-converged data at low temperatures.
     cutoff_idxs = axis == "T" ?
-        Dict(order => find_convergence_cutoff(datasets, order, Float64(fig_config["atol"]), Float64(fig_config["rtol"])) for order in orders) :
+        Dict(order => find_convergence_cutoff(datasets, order, Float64(prefix_config["atol"]), Float64(prefix_config["rtol"])) for order in orders) :
         # Otherwise, just include the entire domain (no cutoff)
         Dict(order => 1 for order in orders)
 
     if observable_id in keys(fig_config["observables"]["limits"])
         ylims = fig_config["observables"]["limits"][observable_id]
         if !isempty(ylims)
-            ylims!(figure, ylims)
+            ylims!(figure, tuple(ylims...))
         end
     end
 
@@ -749,7 +874,9 @@ function create_plots_for_resummation_method!(
     # (For now, just the stuff that's common to all orders)
 
     # We only need to show the various bits of info if there's a possibility of ambiguity.
-    show_prefix_label = length(fig_config["prefixes"]) > 1
+    active_prefixes = fig_config["prefixes"] |> values |> collect |>
+        Fix1(filter, prefix -> !isempty(prefix["orders"]))
+    show_prefix_label = length(active_prefixes) > 1
     show_order_label = length(orders) > 1
 
     overlay_var_label = is_overlay ? "$secondary_var = $secondary_value" : ""

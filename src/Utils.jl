@@ -1,5 +1,13 @@
 module Utils
 
+function approx_idx_of(a::AbstractVector{T}, x::T, atol::Float64=1e-3) where T
+    value = argmin(abs.(a .- x))
+    if abs(a[value] - x) > atol
+        return NaN
+    end
+    return value
+end
+
 """
     convert_strings_to_symbols(dict::AbstractDict) -> Dict{Symbol,Any}
 
@@ -50,5 +58,16 @@ recursive_merge(dict1::AbstractDict, dict2::AbstractDict) =
     mergewith(dict1, dict2) do v1, v2
         isa(v1, AbstractDict) && isa(v2, AbstractDict) ? recursive_merge(v1, v2) : v2
     end
+
+# Sequences
+
+filter_sequences(predicate::Function, filter_seq::AbstractVector, seqs::AbstractVector...) =
+    transform_sequences(findall(predicate, filter_seq), filter_seq, seqs...)
+
+sort_sequences(sort_seq::AbstractVector, seqs::AbstractVector...) =
+    transform_sequences(sortperm(sort_seq), sort_seq, seqs...)
+
+transform_sequences(idxs::AbstractVector{Int}, seqs::AbstractVector...) =
+    map(seqs) do seq seq[idxs] end
 
 end
