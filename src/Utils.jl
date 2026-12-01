@@ -1,6 +1,6 @@
 module Utils
 
-function approx_idx_of(a::AbstractVector{T}, x::T, atol::Float64=1e-3) where T
+function approx_idx_of(a::AbstractVector{T}, x::T, atol::Float64 = 1e-3) where {T}
     value = argmin(abs.(a .- x))
     if abs(a[value] - x) > atol
         return NaN
@@ -68,6 +68,8 @@ sort_sequences(sort_seq::AbstractVector, seqs::AbstractVector...) =
     transform_sequences(sortperm(sort_seq), sort_seq, seqs...)
 
 transform_sequences(idxs::AbstractVector{Int}, seqs::AbstractVector...) =
-    map(seqs) do seq seq[idxs] end
+    map(seqs) do seq
+        seq[idxs]
+    end
 
 end

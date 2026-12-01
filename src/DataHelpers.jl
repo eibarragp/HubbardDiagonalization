@@ -137,19 +137,39 @@ function merge_results_with_nlce(
     # Compute the NLCE results!
     observable_data = Dict{String,Matrix{Float64}}()
 
-    function add_results_for_resummation(observable::String, resummation_method::String, results::Vector{Matrix{Float64}})
+    function add_results_for_resummation(
+        observable::String,
+        resummation_method::String,
+        results::Vector{Matrix{Float64}},
+    )
         for (order, result) in enumerate(results)
             observable_data["$(observable)_$(resummation_method)_Order_$order"] = result
         end
     end
 
     for observable in observables
-        terms = Resummations.build_weighted_terms(max_order, coefficients, cluster_observable_data[observable])
+        terms = Resummations.build_weighted_terms(
+            max_order,
+            coefficients,
+            cluster_observable_data[observable],
+        )
         nlce_series = Resummations.bare_nlce(terms)
         add_results_for_resummation(observable, "NLCE", nlce_series)
-        add_results_for_resummation(observable, "Euler", Resummations.resummation_euler(terms))
-        add_results_for_resummation(observable, "Wynn", Resummations.resummation_wynn(nlce_series))
-        add_results_for_resummation(observable, "Shanks", Resummations.resummation_shanks(nlce_series))
+        add_results_for_resummation(
+            observable,
+            "Euler",
+            Resummations.resummation_euler(terms),
+        )
+        add_results_for_resummation(
+            observable,
+            "Wynn",
+            Resummations.resummation_wynn(nlce_series),
+        )
+        add_results_for_resummation(
+            observable,
+            "Shanks",
+            Resummations.resummation_shanks(nlce_series),
+        )
     end
 
     return observable_data

@@ -385,7 +385,8 @@ function diagonalize_and_compute_observables(
         # Precompute the computational basis states for this block so we can use them in both loops
         # without recomputing them. We kinda have to collect these anyways for the threads call,
         # so we might as well only compute them once.
-        computational_basis_states = collect(enumerate_multistate(num_sites, color_configuration))
+        computational_basis_states =
+            collect(enumerate_multistate(num_sites, color_configuration))
         @assert length(computational_basis_states) == L
 
         # Iterate over the basis states. We can't use enumerate because it doesn't play nicely

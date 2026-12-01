@@ -117,7 +117,7 @@ function (@main)(args)
             continue
         end
 
-        fig_config = Dict{String, Any}(fig_config)
+        fig_config = Dict{String,Any}(fig_config)
 
         # If we were told to only generate specific figures, check if this is one of them
         figure_requested = isempty(cli_args["figure"]) || fig_name in cli_args["figure"]
@@ -278,11 +278,7 @@ Us: The list of U values that we have data for. This is used as the default valu
 function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
     # Defaults to be merged with the user-specified configs
     default_params = Dict(
-        "observables" => Dict(
-            "ids" => [],
-            "names" => Dict(),
-            "limits" => Dict()
-        ),
+        "observables" => Dict("ids" => [], "names" => Dict(), "limits" => Dict()),
         "fixed_U" => Us,
         "atol" => 1e-3,
         "rtol" => 0.05,
@@ -706,7 +702,9 @@ function get_mapped_data_for_params(
     order::Int,
     axis::Symbol,
     mapped_param::Symbol;
-    T, u, U
+    T,
+    u,
+    U,
 )
     requested_params = Dict(:T => T, :u => u, :U => U)
 
@@ -718,22 +716,39 @@ function get_mapped_data_for_params(
         # Load the data that we want to map over the x-axis
         requested_params[mapped_param] = [-Inf, Inf]  # No clipping
         original_vals, mapped_vals = get_data_for_params(
-            datadirs, Us, mapping_observable_id, prefix, order, Val(mapped_param); requested_params...
+            datadirs,
+            Us,
+            mapping_observable_id,
+            prefix,
+            order,
+            Val(mapped_param);
+            requested_params...,
         )
 
         # Load the data we want to plot
         # Keep the no-clipping condition. We'll do it ourself.
         data_x, data_y = get_data_for_params(
-            datadirs, Us, observable_id, prefix, order, Val(axis); requested_params...
+            datadirs,
+            Us,
+            observable_id,
+            prefix,
+            order,
+            Val(axis);
+            requested_params...,
         )
 
         # Map the x values to the new values
-        data_x = map(data_x) do x mapped_vals[findfirst(==(x), original_vals)] end
+        data_x = map(data_x) do x
+            mapped_vals[findfirst(==(x), original_vals)]
+        end
 
         # Filter out any values that are outside the requested range
-        data_x, data_y = (Utils.filter_sequences(data_x, data_y)
-                do v axis_range[1] <= v <= axis_range[2] end) |>
-            splat(Utils.sort_sequences)
+        data_x, data_y =
+            (
+                Utils.filter_sequences(data_x, data_y) do v
+                    axis_range[1] <= v <= axis_range[2]
+                end
+            ) |> splat(Utils.sort_sequences)
 
         return data_x, data_y
     else
@@ -748,7 +763,8 @@ function get_mapped_data_for_params(
         assert(axis == :T || axis == :u)
 
         # Load the entirety of relevant matrices so that we can index arbitrarily
-        parameter_map = load_data_matrix(datadirs, Us, U, mapping_observable_id, prefix, order)
+        parameter_map =
+            load_data_matrix(datadirs, Us, U, mapping_observable_id, prefix, order)
         observable_data = load_data_matrix(datadirs, Us, U, observable_id, prefix, order)
 
         fixed_value = requested_params[mapped_param]
@@ -763,7 +779,9 @@ function get_mapped_data_for_params(
 
         # Find the relevant indices along the axis
         axis_idxs = axis == :T ? parameter_map.T_vals : parameter_map.u_vals
-        axis_idxs = findall(axis_idxs) do v axis_range[1] <= v <= axis_range[2] end
+        axis_idxs = findall(axis_idxs) do v
+            axis_range[1] <= v <= axis_range[2]
+        end
 
         # Now, find the corresponding indices for the fixed variable that we're mapping such that
         # we find the correct fixed value at every point
@@ -858,8 +876,16 @@ function create_plots_for_resummation_method!(
 
     # Perform convergence tests if plotting against T.
     # This helps prevent the ranges from being dominated by non-converged data at low temperatures.
-    cutoff_idxs = axis == "T" ?
-        Dict(order => find_convergence_cutoff(datasets, order, Float64(prefix_config["atol"]), Float64(prefix_config["rtol"])) for order in orders) :
+    cutoff_idxs =
+        axis == "T" ?
+        Dict(
+            order => find_convergence_cutoff(
+                datasets,
+                order,
+                Float64(prefix_config["atol"]),
+                Float64(prefix_config["rtol"]),
+            ) for order in orders
+        ) :
         # Otherwise, just include the entire domain (no cutoff)
         Dict(order => 1 for order in orders)
 
@@ -874,7 +900,10 @@ function create_plots_for_resummation_method!(
     # (For now, just the stuff that's common to all orders)
 
     # We only need to show the various bits of info if there's a possibility of ambiguity.
-    active_prefixes = fig_config["prefixes"] |> values |> collect |>
+    active_prefixes =
+        fig_config["prefixes"] |>
+        values |>
+        collect |>
         Fix1(filter, prefix -> !isempty(prefix["orders"]))
     show_prefix_label = length(active_prefixes) > 1
     show_order_label = length(orders) > 1
@@ -904,7 +933,7 @@ function create_plots_for_resummation_method!(
             label = label,
             # Apply user-specified parameters
             Utils.convert_strings_to_symbols(fig_config["series_params"])...,
-            Utils.convert_strings_to_symbols(prefix_config["series_params"])...
+            Utils.convert_strings_to_symbols(prefix_config["series_params"])...,
         )
     end
 end
@@ -921,7 +950,12 @@ order: The order to find the cutoff for
 atol: The absolute tolerance for convergence
 rtol: The relative tolerance for convergence
 """
-function find_convergence_cutoff(datasets::Dict{Int, Tuple{Vector{Float64}, Vector{Float64}}}, order::Int, atol::Float64, rtol::Float64)
+function find_convergence_cutoff(
+    datasets::Dict{Int,Tuple{Vector{Float64},Vector{Float64}}},
+    order::Int,
+    atol::Float64,
+    rtol::Float64,
+)
     # Find an order to compare against
     # Check, in order:
     # 1) The next order
