@@ -469,6 +469,7 @@ function init_figure(
         fig_config["name_num_round_digits"],
     )
 
+    # If the axis has been remapped, we may have to give it a non-standard label
     if has_mapping && mapping[1] == axis
         # The observable may not be used elsewhere in the figure,
         # so we can't rely on it having an entry in names
