@@ -63,7 +63,7 @@ end
 struct DataMatrix
     u_vals::Vector{Float64}
     T_vals::Vector{Float64}
-    # [T, u]
+    "Indexed as [T, u]"
     values::Matrix{Float64}
 end
 
@@ -315,6 +315,7 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
             get!(fig_config["observables"]["names"], observable_id, observable_id)
         end
 
+        # Check that the mapping specification is valid
         if !isempty(fig_config["mapping"]) && length(fig_config["mapping"]) != 2
             error(
                 "Figure $fig_name has an invalid mapping specification. Must be of the form [<parameter>, <observable_id>]",
@@ -351,6 +352,14 @@ function validate_config(config::Dict{String,Any}, Us::Vector{Float64})
     end
 end
 
+"""
+    convert_types!(params::Dict, typed_fields::Dict, type_parsers::Dict)
+
+Converts the types of the values in a dictionary to new types.
+params: The dictionary of parameters to convert
+typed_fields: A dictionary mapping field names to their desired types
+type_parsers: A dictionary mapping types to functions that convert values to those types
+"""
 function convert_types!(params::Dict, typed_fields::Dict, type_parsers::Dict)
     for (field, field_type) in typed_fields
         if haskey(params, field) && !(params[field] isa field_type)
@@ -693,6 +702,18 @@ function get_data_for_params(
     return axis_range[min_idx:max_idx], data_series[min_idx:max_idx]
 end
 
+"""
+    get_mapped_data_for_params(datadirs, Us, observable_id, mapping_observable_id, prefix, order, axis, mapped_param; T, u, U) -> (domain, range)
+
+Variant of get_data_for_params() that allows for using the values of an observable instead of one of the parameters.
+The requested values for the remapped parameter will be interpreted as target values for the observable.
+
+mapping_observable_id: The id of the observable to remap the parameter to
+mapped_param: The parameter to remap. Must be one of :T, :u, or :U.
+    If :U is supplied, axis must also be :U. This restriction may be removed in the future.
+
+(See get_data_for_params() for the meanings of the other parameters)
+"""
 function get_mapped_data_for_params(
     datadirs::Vector{String},
     Us::Vector{Float64},
@@ -834,7 +855,10 @@ function create_plots_for_resummation_method!(
 
     for order in orders_to_load
         try
+
             mapping = fig_config["mapping"]
+
+            # We have to call a different get_data function if a mapping is present
             if isempty(mapping)
                 datasets[order] = get_data_for_params(
                     datadirs,
@@ -889,11 +913,10 @@ function create_plots_for_resummation_method!(
         # Otherwise, just include the entire domain (no cutoff)
         Dict(order => 1 for order in orders)
 
-    if observable_id in keys(fig_config["observables"]["limits"])
-        ylims = fig_config["observables"]["limits"][observable_id]
-        if !isempty(ylims)
-            ylims!(figure, tuple(ylims...))
-        end
+    # Apply any user-specified y-axis limits
+    ylims = get(fig_config["observables"]["limits"], observable_id, [])
+    if !isempty(ylims)
+        ylims!(figure, tuple(ylims...))
     end
 
     # Start creating labels for the plots

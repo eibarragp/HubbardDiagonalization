@@ -102,16 +102,13 @@ function merge_results_with_nlce(
         end
     end
 
-    # The actual coefficient for each order is the sum of all coefficients up-to that order
-    # This will create a matrix of the form [NLCE Order, Cluster Index]
-    # coefficients = hcat(cumsum.(coefficients)...)
-
     if length(data_dirs) != length(coefficients)
         error(
             "Number of provided clusters ($(length(data_dirs))) does not match the required number ($(length(coefficients)) to perform NLCE to order $max_order!",
         )
     end
 
+    # Convert coefficients into a useful form: [Cluster Index, NLCE Order]
     coefficients = hcat(coefficients...)'
 
     @info "Coefficients loaded for $(length(data_dirs)) clusters"
@@ -137,6 +134,14 @@ function merge_results_with_nlce(
     # Compute the NLCE results!
     observable_data = Dict{String,Matrix{Float64}}()
 
+    """
+        add_results_for_resummation(observable::String, resummation_method::String, results::Vector{Matrix{Float64}})
+
+    A convenience function to add the results of a resummation method to the observable_data dictionary with a consistent naming scheme.
+    observable: The name of the observable
+    resummation_method: The name of the resummation method
+    results: The results of the resummation method
+    """
     function add_results_for_resummation(
         observable::String,
         resummation_method::String,
@@ -147,12 +152,16 @@ function merge_results_with_nlce(
         end
     end
 
+    # For each observable,
     for observable in observables
+        # Compute the weighted terms for the NLCE series
         terms = Resummations.build_weighted_terms(
             max_order,
             coefficients,
             cluster_observable_data[observable],
         )
+
+        # Compute the NLCE series and the resummations
         nlce_series = Resummations.bare_nlce(terms)
         add_results_for_resummation(observable, "NLCE", nlce_series)
         add_results_for_resummation(
